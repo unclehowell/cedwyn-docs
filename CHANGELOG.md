@@ -6,6 +6,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Rules: DOCS-STAN
 
 ## [Unreleased]
 
+### Added
+- EV-0629: a dated research lead index for the 1792–1815 archival catalogue references. The entry records six catalogue links, the provisional Llandough location match, CP 40/3892 as a search hypothesis and EV-0215 as the 1841 tithe counter-check. No underlying archival item is presented as examined.
+
+
 ### Changed
 - Docs home (`/docs/`) is now a metadata-only dashboard from `docs.json` and the read-only central cache; the former collection menu moves to `/browse/`.
 - Selecting a gauge opens its metric breakdown; selecting a bar filters to its records; selecting a plot point opens that document's metadata. The generic Docs URL dialog is replaced by data-specific detail panels.

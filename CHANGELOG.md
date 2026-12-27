@@ -7,6 +7,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Rules: DOCS-STAN
 ## [Unreleased]
 
 ### Added
+- `ghf_guides/witness_consentpacks` v0.1.0 (en) — new Guides segment; separate witness recording consent packs for Mary Godfrey and Branwen Sloper.
 - EV-0629: a dated research lead index for the 1792–1815 archival catalogue references. The entry records six catalogue links, the provisional Llandough location match, CP 40/3892 as a search hypothesis and EV-0215 as the 1841 tithe counter-check. No underlying archival item is presented as examined.
 
 

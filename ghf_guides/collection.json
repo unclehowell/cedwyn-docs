@@ -1,0 +1,21 @@
+{
+  "id": "ghf_guides",
+  "title": {
+    "en": "Guides",
+    "cy": "Canllawiau",
+    "es": "Guías"
+  },
+  "order": 50,
+  "subsidiary_title": {
+    "en": "Great House Farm",
+    "cy": "Tŷ Mawr",
+    "es": "Great House Farm"
+  },
+  "groups": {
+    "witness": {
+      "en": "Witness recording",
+      "cy": "Recordio tystion",
+      "es": "Grabación de testigos"
+    }
+  }
+}

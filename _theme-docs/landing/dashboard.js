@@ -306,7 +306,10 @@
     renderScatter(list,colls);
     document.getElementById("dash-build").textContent="INDEX "+stamp(docs.generated);
     document.getElementById("dash-central").textContent=central.synced_utc?"CENTRAL "+stamp(central.synced_utc):"CENTRAL —";
-    document.getElementById("dash-state").textContent=data.central?"DATA":"INDEX";
+    var staleAfter=48*60*60*1000,now=Date.now();
+    var indexTime=Date.parse(docs.generated||""),centralTime=Date.parse(central.synced_utc||"");
+    var stale=(Number.isFinite(indexTime)&&now-indexTime>staleAfter)||(!!data.central&&Number.isFinite(centralTime)&&now-centralTime>staleAfter);
+    document.getElementById("dash-state").textContent=stale?"STALE DATA":(data.central?"DATA":"INDEX");
   }
   document.addEventListener("click",function(event){
     var target=event.target&&event.target.closest?event.target.closest("[data-gauge],[data-detail-type],[data-doc-id]"):null;

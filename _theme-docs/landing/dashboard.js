@@ -124,22 +124,23 @@
       '<span class="gauge-label">'+esc(label)+'</span></button>';
   }
   function renderGauges(data){
-    var docs=data.docs,central=data.central||{},list=docs.documents||[],colls=docs.collections||[];
-    var centralAvailable=!!(central&&central.items&&typeof central.items==="object");
-    var missingAvailable=centralAvailable&&Array.isArray(central.not_in_central);
-    var items=centralAvailable?Object.values(central.items):[];
-    var missing=missingAvailable?central.not_in_central.length:null;
-    var totalRefs=missingAvailable?items.length+missing:0,coverage=totalRefs?items.length/totalRefs:NaN;
-    var languages=languageCounts(),archives=archiveRows().length,pdfs=0;
-    list.forEach(function(d){pdfs+=(d.pdf_languages||[]).length;});
+    var docs=data.docs,list=docs.documents||[],colls=docs.collections||[];
+    var withPdf=0,pdfs=0;
+    list.forEach(function(d){var n=(d.pdf_languages||[]).length;pdfs+=n;if(n)withPdf++;});
+    var without=list.length-withPdf,archives=archiveRows().length;
+    var staleAfter=48*60*60*1000,now=Date.now();
+    var indexTime=Date.parse(docs.generated||"");
+    var centralTime=Date.parse((data.central||{}).synced_utc||"");
+    var stale=(Number.isFinite(indexTime)&&now-indexTime>staleAfter)||(!!data.central&&Number.isFinite(centralTime)&&now-centralTime>staleAfter);
+    var dataValue=stale?"STALE":(Number.isFinite(indexTime)?new Date(indexTime).toLocaleDateString("en-GB",{day:"2-digit",month:"short",timeZone:"UTC"}).toUpperCase():"—");
     var labels=[
       ["DOCUMENTS",list.length,NaN,"documents"],
+      ["WITH PDF",withPdf,list.length?withPdf/list.length:NaN,"with-pdf"],
+      ["WITHOUT PDF",without,list.length?without/list.length:NaN,"without-pdf"],
+      ["CURRENT PDFs",pdfs,NaN,"pdfs"],
+      ["ARCHIVED EDITIONS",archives,NaN,"archives"],
       ["COLLECTIONS",colls.length,NaN,"collections"],
-      ["LANGUAGES",Object.keys(languages).length,NaN,"languages"],
-      ["ARCHIVES",archives,NaN,"archives"],
-      ["LINKED REFS",centralAvailable?items.length:"—",coverage,"linked"],
-      ["UNMATCHED",missingAvailable?missing:"—",missingAvailable&&totalRefs?missing/totalRefs:NaN,"unmatched"],
-      ["CURRENT PDFs",pdfs,NaN,"pdfs"]
+      ["DATA",dataValue,NaN,"data"]
     ];
     document.getElementById("docs-gauges").innerHTML=labels.map(function(x){return gauge(x[0],x[1],x[2],x[3]);}).join("");
   }
@@ -155,49 +156,6 @@
         '<span class="dash-track"><span class="dash-fill '+palette[i%palette.length]+'" style="width:'+width.toFixed(2)+'%"></span></span>'+
         '<span class="dash-bar-value">'+fmt(item.value)+'</span></button>';
     }).join("");
-  }
-  function renderScatter(docs,colls){
-    var host=document.getElementById("docs-scatter");
-    var names=colls.map(function(c){return {id:c.id,label:getEnglish(c.title)};});
-    var index=Object.create(null);
-    names.forEach(function(c,i){index[c.id]=i;});
-    var points=docs.map(function(d,i){
-      var raw=String(d.updated||d.date||"");
-      var time=Date.parse(raw.length===10?raw+"T00:00:00Z":raw);
-      var row=index[d.collection];
-      if(!Number.isFinite(time)||row===undefined)return null;
-      return {d:d,time:time,row:row,jitter:(i%7)-3};
-    }).filter(Boolean);
-    if(!points.length){host.innerHTML='<div class="dash-detail-empty">No dated records to plot</div>';return;}
-    var min=Math.min.apply(null,points.map(function(p){return p.time;}));
-    var max=Math.max.apply(null,points.map(function(p){return p.time;}));
-    if(min===max)max=min+86400000;
-    var W=1000,H=Math.max(220,Math.min(470,112+names.length*34));
-    var L=174,R=24,T=18,B=38,plotW=W-L-R,plotH=H-T-B,band=plotH/Math.max(1,names.length);
-    var parts=['<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Document updates by collection">'];
-    names.forEach(function(c,i){
-      var y=T+band*(i+.5);
-      parts.push('<line class="dash-gridline" x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'"></line>');
-      parts.push('<text class="dash-axis" x="'+(L-12)+'" y="'+(y+3.5).toFixed(1)+'" text-anchor="end">'+esc(c.label.toUpperCase())+'</text>');
-    });
-    var startYear=new Date(min).getUTCFullYear(),endYear=new Date(max).getUTCFullYear();
-    var years=[],yearStep=Math.max(1,Math.ceil((endYear-startYear)/6));
-    for(var y=startYear;y<=endYear;y+=yearStep)years.push(y);
-    if(years[years.length-1]!==endYear)years.push(endYear);
-    years.forEach(function(year){
-      var date=Date.UTC(year,0,1),x=L+(date-min)/(max-min)*plotW;
-      if(x<L||x>W-R)return;
-      parts.push('<line class="dash-gridline" x1="'+x.toFixed(1)+'" y1="'+T+'" x2="'+x.toFixed(1)+'" y2="'+(H-B)+'"></line>');
-      parts.push('<text class="dash-tick" x="'+x.toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle">'+year+'</text>');
-    });
-    points.forEach(function(p){
-      var x=L+(p.time-min)/(max-min)*plotW;
-      var y=T+band*(p.row+.5)+p.jitter;
-      var label=String(p.d.id||"")+" · "+String(p.d.updated||p.d.date||"")+" · "+String(p.d.status||"");
-      parts.push('<circle class="dash-dot '+palette[p.row%palette.length]+'" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.3" data-doc-id="'+esc(p.d.id)+'" tabindex="0" role="button" aria-label="'+esc(label)+'"></circle>');
-    });
-    parts.push("</svg>");
-    host.innerHTML=parts.join("");
   }
   function openDocument(d){
     if(!d)return;
@@ -224,7 +182,22 @@
   function openGauge(key){
     var docs=documents(),central=centralItems(),missing=missingIds(),langs=languageCounts(),archives=archiveRows(),pdfs=0;
     docs.forEach(function(d){pdfs+=(d.pdf_languages||[]).length;});
-    if(key==="documents"){
+    if(key==="with-pdf"){
+      var sel=docs.filter(function(d){return (d.pdf_languages||[]).length;});
+      showDetail("WITH PDF",fmt(sel.length),"Documents with a current PDF edition.",sortByDate(sel).map(docRow));
+    }else if(key==="without-pdf"){
+      var sel2=docs.filter(function(d){return !(d.pdf_languages||[]).length;});
+      showDetail("WITHOUT PDF",fmt(sel2.length),"Documents with no current PDF edition.",sortByDate(sel2).map(docRow));
+    }else if(key==="data"){
+      var c=current.central||{};
+      var rows=[
+        {primary:"INDEX GENERATED",value:stamp(current.docs.generated)},
+        {primary:"CENTRAL SYNCED",value:c.synced_utc?stamp(c.synced_utc):"—"},
+        {primary:"LINKED CATALOGUE REFERENCES",value:fmt(central.length)},
+        {primary:"UNMATCHED REFERENCES",value:Array.isArray(c.not_in_central)?fmt(missing.length):"—"}
+      ];
+      showDetail("DATA",rows[0].value,"Index and central catalogue cache state.",rows);
+    }else if(key==="documents"){
       showDetail("DOCUMENTS",fmt(docs.length),"All indexed document records, with collection, status, version and language metadata.",sortByDate(docs).map(docRow));
     }else if(key==="collections"){
       var counts=countBy(docs,function(d){return d.collection;});
@@ -268,10 +241,9 @@
     }else if(type==="language"){
       selected=docs.filter(function(d){return (d.languages||[]).some(function(l){return codeOf(l)===key;});});
       title="LANGUAGE · "+key.toUpperCase();stat=selected.length;note="Documents with a generated language build for this code.";rows=sortByDate(selected).map(docRow);
-    }else if(type==="kind"){
-      selected=central.filter(function(item){return String(item.kind||"unknown")===key;});
-      title="CATALOGUE KIND · "+key.toUpperCase();stat=selected.length;note="Matched central-catalogue records of this kind.";
-      rows=selected.slice().sort(function(a,b){return String(a.id).localeCompare(String(b.id));}).map(function(item){return {primary:item.id+" · "+item.title,secondary:[item.status,item.date_display].filter(Boolean).join("  ·  "),value:item.page?"PAGE":""};});
+    }else if(type==="pdf-language"){
+      selected=docs.filter(function(d){return (d.pdf_languages||[]).indexOf(key)>=0;});
+      title="PDF LANGUAGE · "+key.toUpperCase();stat=selected.length;note="Documents with a current PDF in this language.";rows=sortByDate(selected).map(docRow);
     }else if(type==="archive-year"){
       selected=allArchives.filter(function(item){return item.year===key;});
       title="ARCHIVE YEAR · "+key;stat=selected.length;note="Archived editions dated in this year.";
@@ -293,23 +265,12 @@
     renderBars("docs-by-status","status",Object.keys(statuses).map(function(k){return {key:k,label:k,value:statuses[k]};}));
     var languages=languageCounts();
     renderBars("docs-by-language","language",Object.keys(languages).map(function(k){return {key:k,label:k,value:languages[k]};}));
-    if(central.items&&typeof central.items==="object"){
-      var centralList=Object.values(central.items);
-      var kinds=countBy(centralList,function(x){return x.kind;});
-      renderBars("central-by-kind","kind",Object.keys(kinds).map(function(k){return {key:k,label:k,value:kinds[k]};}));
-    }else{
-      document.getElementById("central-by-kind").innerHTML='<div class="dash-detail-empty">CENTRAL CACHE UNAVAILABLE</div>';
-    }
+    var pdfLangs=Object.create(null);
+    list.forEach(function(d){(d.pdf_languages||[]).forEach(function(code){pdfLangs[code]=(pdfLangs[code]||0)+1;});});
+    renderBars("pdf-by-language","pdf-language",Object.keys(pdfLangs).map(function(k){return {key:k,label:k,value:pdfLangs[k]};}));
     var years=Object.create(null);
     archiveRows().forEach(function(item){if(item.year)years[item.year]=(years[item.year]||0)+1;});
     renderBars("archive-by-year","archive-year",Object.keys(years).map(function(k){return {key:k,label:k,value:years[k]};}));
-    renderScatter(list,colls);
-    document.getElementById("dash-build").textContent="INDEX "+stamp(docs.generated);
-    document.getElementById("dash-central").textContent=central.synced_utc?"CENTRAL "+stamp(central.synced_utc):"CENTRAL —";
-    var staleAfter=48*60*60*1000,now=Date.now();
-    var indexTime=Date.parse(docs.generated||""),centralTime=Date.parse(central.synced_utc||"");
-    var stale=(Number.isFinite(indexTime)&&now-indexTime>staleAfter)||(!!data.central&&Number.isFinite(centralTime)&&now-centralTime>staleAfter);
-    document.getElementById("dash-state").textContent=stale?"STALE DATA":(data.central?"DATA":"INDEX");
   }
   document.addEventListener("click",function(event){
     var target=event.target&&event.target.closest?event.target.closest("[data-gauge],[data-detail-type],[data-doc-id]"):null;
@@ -342,6 +303,6 @@
     if(!docs||!Array.isArray(docs.documents)||!Array.isArray(docs.collections))throw new Error("index");
     render({docs:docs,central:values[1]});
   }).catch(function(){
-    document.getElementById("dash-state").textContent="OFFLINE";
+    document.getElementById("docs-gauges").innerHTML=gauge("DATA","OFFLINE",NaN,"data");
   });
 })();

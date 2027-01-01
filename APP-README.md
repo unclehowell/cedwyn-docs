@@ -28,6 +28,9 @@ Commit `_release/wayback/` to the `wayback` branch, then edit the source, releas
 ## Cloudflare Pages
 Project `bucklerfamily-docs` · branch `docs` · build command `python3 _theme-docs/build.py` · output `public` · `PYTHON_VERSION=3.11`.
 
+## Dashboard (docs-0.7.0)
+The Docs home (`/`) dashboard inlines `_theme-docs/landing/dashboard.css` and `_theme-docs/landing/dashboard.js` into the generated page, so it does not depend on separate `/docs/dashboard.css` or `/docs/dashboard.js` files. Gauges and bars only; text appears in the modal (cedwyn-emails presentation).
+
 ## Layout
 ```
 <collection>/<document>/latest/doc.json

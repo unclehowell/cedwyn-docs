@@ -282,13 +282,6 @@
       openDocument(d);
     }
   });
-  document.addEventListener("keydown",function(event){
-    if((event.key==="Enter"||event.key===" ")&&event.target&&event.target.matches&&event.target.matches('circle[data-doc-id]')){
-      event.preventDefault();
-      var d=documents().find(function(item){return String(item.id)===event.target.getAttribute("data-doc-id");});
-      openDocument(d);
-    }
-  });
   var close=document.getElementById("docs-close");
   if(close)close.addEventListener("click",function(){if(dialog&&typeof dialog.close==="function")dialog.close();else if(dialog)dialog.removeAttribute("open");});
   if(dialog)dialog.addEventListener("click",function(event){if(event.target===dialog&&typeof dialog.close==="function")dialog.close();});

@@ -355,9 +355,13 @@ def menu_page(path, title, body, depth, desc='', up_href=None):
 
 
 def dashboard_page(path):
-    """Visual-only home for the Docs webapp. All values are loaded from this build's docs.json and read-only data/central.json."""
+    """Visual-only home for the Docs webapp. All values are loaded from this build's docs.json and read-only data/central.json.
+    Dashboard styles and script are inlined so the page does not depend on separate asset files (dashboard.css/dashboard.js)
+    that can 404 on a stale or custom deployment."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"""<!doctype html>
+    _dash_css = (KIT / 'landing' / 'dashboard.css').read_text(encoding='utf-8')
+    _dash_js = (KIT / 'landing' / 'dashboard.js').read_text(encoding='utf-8')
+    _template = '''<!doctype html>
 <html lang="en" data-ghf-native="auto" data-cw-noclip data-cw-nolevels>
 <head>
 <meta charset="utf-8">
@@ -366,9 +370,10 @@ def dashboard_page(path):
 <meta name="theme-color" content="#0d131a">
 <title>Docs · Overview</title>
 <link rel="alternate" type="application/json" href="docs.json" title="Document index">
-<link rel="stylesheet" href="dashboard.css">
-<script src="dashboard.js" defer></script>
-{GHF_BOOT}
+<style>
+@@DASH_CSS@@
+</style>
+@@GHF_BOOT@@
 </head>
 <body>
 <div class="dash-shell">
@@ -415,9 +420,16 @@ def dashboard_page(path):
     </div>
   </div>
 </dialog>
+<script>
+@@DASH_JS@@
+</script>
 </body>
 </html>
-""", encoding='utf-8')
+'''
+    _template = _template.replace('@@DASH_CSS@@', _dash_css)
+    _template = _template.replace('@@DASH_JS@@', _dash_js)
+    _template = _template.replace('@@GHF_BOOT@@', GHF_BOOT)
+    path.write_text(_template, encoding='utf-8')
 
 
 # 27 Oct 2026: the Legal Wiki collection page opens with the 1987 Court of Appeal video (privacy-enhanced embed). Browsers only

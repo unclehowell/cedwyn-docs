@@ -355,9 +355,13 @@ def menu_page(path, title, body, depth, desc='', up_href=None):
 
 
 def dashboard_page(path):
-    """Visual-only home for the Docs webapp. All values are loaded from this build's docs.json and read-only data/central.json."""
+    """Visual-only home for the Docs webapp. All values are loaded from this build's docs.json and read-only data/central.json.
+    Dashboard styles and script are inlined so the page does not depend on separate asset files (dashboard.css/dashboard.js)
+    that can 404 on a stale or custom deployment."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"""<!doctype html>
+    _dash_css = (KIT / 'landing' / 'dashboard.css').read_text(encoding='utf-8')
+    _dash_js = (KIT / 'landing' / 'dashboard.js').read_text(encoding='utf-8')
+    _template = '''<!doctype html>
 <html lang="en" data-ghf-native="auto" data-cw-noclip data-cw-nolevels>
 <head>
 <meta charset="utf-8">
@@ -366,9 +370,10 @@ def dashboard_page(path):
 <meta name="theme-color" content="#0d131a">
 <title>Docs · Overview</title>
 <link rel="alternate" type="application/json" href="docs.json" title="Document index">
-<link rel="stylesheet" href="dashboard.css">
-<script src="dashboard.js" defer></script>
-{GHF_BOOT}
+<style>
+@@DASH_CSS@@
+</style>
+@@GHF_BOOT@@
 </head>
 <body>
 <div class="dash-shell">
@@ -415,9 +420,16 @@ def dashboard_page(path):
     </div>
   </div>
 </dialog>
+<script>
+@@DASH_JS@@
+</script>
 </body>
 </html>
-""", encoding='utf-8')
+'''
+    _template = _template.replace('@@DASH_CSS@@', _dash_css)
+    _template = _template.replace('@@DASH_JS@@', _dash_js)
+    _template = _template.replace('@@GHF_BOOT@@', GHF_BOOT)
+    path.write_text(_template, encoding='utf-8')
 
 
 # 27 Oct 2026: the Legal Wiki collection page opens with the 1987 Court of Appeal video (privacy-enhanced embed). Browsers only
@@ -429,7 +441,7 @@ LEGALWIKI_VIDEO = ('<section class="band vid"><div class="vid-w"><iframe id="lw-
     'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
     '<div class="vid-ctl"><button type="button" class="vid-snd vid-pp" aria-label="Pause video" onclick="var f=document.getElementById(\'lw-vid\');f.contentWindow.postMessage(JSON.stringify({event:\'command\',func:this.dataset.p?\'playVideo\':\'pauseVideo\',args:[]}),\'*\');'
     'if(this.dataset.p){delete this.dataset.p;this.textContent=\'Pause\';this.setAttribute(\'aria-label\',\'Pause video\')}else{this.dataset.p=1;this.textContent=\'Play\';this.setAttribute(\'aria-label\',\'Play video\')}">Pause</button>'
-    '<button type="button" class="vid-snd" onclick="var f=document.getElementById(\'lw-vid\');f.contentWindow.postMessage(JSON.stringify({event:\'command\',func:this.dataset.on?\'mute\':\'unMute\',args:[]}),\'*\');'
+    '<button type="button" class="vid-snd" onclick="var f=document.getElementById(\'lw-vid\');f.contentWindow.postMessage(JSON.stringify({event:\'command\',func:this.dataset.on?\'unMute\':\'mute\',args:[]}),\'*\');'
     'if(this.dataset.on){delete this.dataset.on;this.textContent=\'Sound on\'}else{this.dataset.on=1;this.textContent=\'Sound off\'}">Sound on</button></div></section>')
 
 # 11 Nov 2026 (owner, WhatsApp 08:10 GMT: "Normally the lowest count one with a 'coming soon' is the number to un assign to the
@@ -567,6 +579,10 @@ def main():
     if store.is_file():
         (OUT / 'data').mkdir(exist_ok=True)
         shutil.copy2(store, OUT / 'data' / 'central.json')
+    spider = ROOT / 'data' / 'spiderweb.json'   # derived spiderweb cache (tools/sync_spiderweb.py); gaps + sourced nodes/edges
+    if spider.is_file():
+        (OUT / 'data').mkdir(exist_ok=True)
+        shutil.copy2(spider, OUT / 'data' / 'spiderweb.json')
     # documents are independent Sphinx runs: build them side by side (one per CPU); the order of entries is kept
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=int(os.environ.get('DOCS_JOBS', 0)) or os.cpu_count() or 2) as pool:

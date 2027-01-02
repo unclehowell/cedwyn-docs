@@ -133,6 +133,8 @@
     var centralTime=Date.parse((data.central||{}).synced_utc||"");
     var stale=(Number.isFinite(indexTime)&&now-indexTime>staleAfter)||(!!data.central&&Number.isFinite(centralTime)&&now-centralTime>staleAfter);
     var dataValue=stale?"STALE":(Number.isFinite(indexTime)?new Date(indexTime).toLocaleDateString("en-GB",{day:"2-digit",month:"short",timeZone:"UTC"}).toUpperCase():"—");
+    var spider=data.spiderweb||{};
+    var gaps=Array.isArray(spider.gaps)?spider.gaps.length:(spider.stats&&spider.stats.gaps?spider.stats.gaps:0);
     var labels=[
       ["DOCUMENTS",list.length,NaN,"documents"],
       ["WITH PDF",withPdf,list.length?withPdf/list.length:NaN,"with-pdf"],
@@ -140,7 +142,8 @@
       ["CURRENT PDFs",pdfs,NaN,"pdfs"],
       ["ARCHIVED EDITIONS",archives,NaN,"archives"],
       ["COLLECTIONS",colls.length,NaN,"collections"],
-      ["DATA",dataValue,NaN,"data"]
+      ["DATA",dataValue,NaN,"data"],
+      ["SPIDERWEB GAPS",gaps,NaN,"gaps"]
     ];
     document.getElementById("docs-gauges").innerHTML=labels.map(function(x){return gauge(x[0],x[1],x[2],x[3]);}).join("");
   }
@@ -197,6 +200,13 @@
         {primary:"UNMATCHED REFERENCES",value:Array.isArray(c.not_in_central)?fmt(missing.length):"—"}
       ];
       showDetail("DATA",rows[0].value,"Index and central catalogue cache state.",rows);
+    }else if(key==="gaps"){
+      var sp=current.spiderweb||{};
+      var gapRows=Array.isArray(sp.gaps)?sp.gaps:[];
+      var rows=gapRows.map(function(g){
+        return {primary:String(g.label||g.node||"—"),secondary:[g.evidence?String(g.evidence).toUpperCase():"",g.question||""].filter(Boolean).join("  ·  "),value:g.source?"SOURCE":"—"};
+      });
+      showDetail("SPIDERWEB GAPS",fmt(gapRows.length),"Gap questions with settling-record prompts, sourced from the Cedwyn Spiderweb.",rows);
     }else if(key==="documents"){
       showDetail("DOCUMENTS",fmt(docs.length),"All indexed document records, with collection, status, version and language metadata.",sortByDate(docs).map(docRow));
     }else if(key==="collections"){
@@ -282,26 +292,20 @@
       openDocument(d);
     }
   });
-  document.addEventListener("keydown",function(event){
-    if((event.key==="Enter"||event.key===" ")&&event.target&&event.target.matches&&event.target.matches('circle[data-doc-id]')){
-      event.preventDefault();
-      var d=documents().find(function(item){return String(item.id)===event.target.getAttribute("data-doc-id");});
-      openDocument(d);
-    }
-  });
   var close=document.getElementById("docs-close");
   if(close)close.addEventListener("click",function(){if(dialog&&typeof dialog.close==="function")dialog.close();else if(dialog)dialog.removeAttribute("open");});
   if(dialog)dialog.addEventListener("click",function(event){if(event.target===dialog&&typeof dialog.close==="function")dialog.close();});
 
   var root=new URL("./",document.baseURI);
-  var indexUrl=new URL("docs.json",root),centralUrl=new URL("data/central.json",root);
+  var indexUrl=new URL("docs.json",root),centralUrl=new URL("data/central.json",root),spiderUrl=new URL("data/spiderweb.json",root);
   Promise.all([
     fetch(indexUrl,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("index");return r.json();}),
-    fetch(centralUrl,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("central");return r.json();}).catch(function(){return null;})
+    fetch(centralUrl,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("central");return r.json();}).catch(function(){return null;}),
+    fetch(spiderUrl,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("spiderweb");return r.json();}).catch(function(){return null;})
   ]).then(function(values){
     var docs=values[0];
     if(!docs||!Array.isArray(docs.documents)||!Array.isArray(docs.collections))throw new Error("index");
-    render({docs:docs,central:values[1]});
+    render({docs:docs,central:values[1],spiderweb:values[2]});
   }).catch(function(){
     document.getElementById("docs-gauges").innerHTML=gauge("DATA","OFFLINE",NaN,"data");
   });

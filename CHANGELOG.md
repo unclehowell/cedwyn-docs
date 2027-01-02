@@ -6,18 +6,30 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Rules: DOCS-STAN
 
 ## [Unreleased]
 
+### Added
+- `tools/sync_spiderweb.py` — derived spiderweb cache (`data/spiderweb.json`) from the Cedwyn Spiderweb sourced nodes/edges: stats, response patterns, gap questions with settling-record prompts, sourced nodes/edges and settling-record candidates. Read-only; requires `SPIDERWEB_KEY` (or `CEDWYN_SPIDERWEB_KEY`); leaves the cache untouched on failure.
+- Dashboard home gauge `SPIDERWEB GAPS` (count of spiderweb gap questions) with a detail modal listing each gap, its evidence level, settling-record prompt and source. Build copies `data/spiderweb.json` to `public/data/spiderweb.json`.
+
+### Changed
+- `build.py` now also copies `data/spiderweb.json` to the build output alongside `data/central.json`.
+
+## [docs-0.7.0] - 2027-01-01
+
 ### Fixed
 - Docs splash is gauges and bar graphs only: seven PDF/collection gauges (Documents, With PDF, Without PDF, Current PDFs, Archived Editions, Collections, Data/Stale) and five bar panels; every gauge and bar opens a modal listing its documents. Scatter plot and source line removed.
+- Dashboard assets (`/docs/dashboard.js`, `/docs/dashboard.css`) are now inlined into the generated dashboard page (`_theme-docs/build.py` `dashboard_page`), so the gauges and bars render even when the separate asset files 404 on a stale or custom deployment.
+- Removed an orphan CSS declaration block after `.dash-bar-value` in `_theme-docs/landing/dashboard.css`.
+- Removed the unused scatter-plot keyboard branch (`circle[data-doc-id]`) from `_theme-docs/landing/dashboard.js`.
 
 ### Added
 - `ghf_guides/witness_consentpacks` v0.1.0 (en) — new Guides segment; separate witness recording consent packs for Mary Godfrey and Branwen Sloper.
+- `agent.md` — rigid SOP (PR only, no parallel PR/preview/redeploy, preview before deploy, CHANGELOG + README + agent.md in the same PR, re-release +0.0.1 after merge, 4 h idle auto-merge rule), rollback plan and blocker list.
 - EV-0629: a dated research lead index for the 1792–1815 archival catalogue references. The entry records six catalogue links, the provisional Llandough location match, CP 40/3892 as a search hypothesis and EV-0215 as the 1841 tithe counter-check. No underlying archival item is presented as examined.
-
 
 ### Changed
 - Docs home (`/docs/`) is now a metadata-only dashboard from `docs.json` and the read-only central cache; the former collection menu moves to `/browse/`.
 - Selecting a gauge opens its metric breakdown; selecting a bar filters to its records; selecting a plot point opens that document's metadata. The generic Docs URL dialog is replaced by data-specific detail panels.
-
+- Dashboard page no longer depends on external `dashboard.css`/`dashboard.js` files; styles and script are embedded in the generated HTML.
 
 ## [docs-0.6.0] - 2026-10-23
 
